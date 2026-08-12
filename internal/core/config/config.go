@@ -3,26 +3,20 @@ package config
 import (
 	"fmt"
 	"os"
-	"time"
 )
 
 type Config struct {
-	TimeZone *time.Location
+	JWTSecret string
 }
 
 func NewConfig() (*Config, error) {
-	tz := os.Getenv("TIME_ZONE")
-	if tz == "" {
-		tz = "UTC"
-	}
-
-	zone, err := time.LoadLocation(tz)
-	if err != nil {
-		return nil, fmt.Errorf("load time zone: %s: %w", tz, err)
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		return nil, fmt.Errorf("JWT_SECRET environment variable is not set")
 	}
 
 	return &Config{
-		TimeZone: zone,
+		JWTSecret: jwtSecret,
 	}, nil
 }
 
