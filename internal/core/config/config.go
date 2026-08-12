@@ -2,25 +2,24 @@ package config
 
 import (
 	"fmt"
-	"os"
+
+	"github.com/kelseyhightower/envconfig"
 )
 
 type Config struct {
-	JWTSecret string
+	JWTSecret string `envconfig:"JWT_SECRET" required:"true"`
 }
 
-func NewConfig() (*Config, error) {
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		return nil, fmt.Errorf("JWT_SECRET environment variable is not set")
+func NewConfig() (Config, error) {
+	var cfg Config
+
+	if err := envconfig.Process("", &cfg); err != nil {
+		return Config{}, fmt.Errorf("process envconfig: %w", err)
 	}
-
-	return &Config{
-		JWTSecret: jwtSecret,
-	}, nil
+	return cfg, nil
 }
 
-func NewConfigMust() *Config {
+func NewConfigMust() Config {
 	cfg, err := NewConfig()
 	if err != nil {
 		err = fmt.Errorf("get core config: %w", err)

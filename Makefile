@@ -51,3 +51,16 @@ migrate-action:
 		-database "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@auth-postgres:5432/$(POSTGRES_DB)?sslmode=disable" \
 		"$(action)"	
 
+
+auth-run:
+	@go mod tidy && \
+	go run ${PROJECT_ROOT}/cmd/main.go
+
+auth-deploy:
+	@docker compose up -d --build auth-service
+
+auth-undeploy:
+	@docker compose down auth-service
+
+ps:
+	@docker compose ps

@@ -11,7 +11,6 @@ import (
 	user_service "github.com/AlexEvdokimov01/auth-service/internal/feature/user/service"
 	user_store "github.com/AlexEvdokimov01/auth-service/internal/feature/user/store"
 	user_transport_http "github.com/AlexEvdokimov01/auth-service/internal/feature/user/transport"
-	"github.com/joho/godotenv"
 )
 
 func main() {
@@ -20,11 +19,6 @@ func main() {
 		syscall.SIGINT, syscall.SIGTERM,
 	)
 	defer cancel()
-
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	cfg := config.NewConfigMust()
 	log.Printf("Config initialized")
