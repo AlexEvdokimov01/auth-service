@@ -1,8 +1,10 @@
-package user_transport_http
+package transporthttp
 
 import "net/http"
 
 func (h *UserHTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
 	username, password, ok := r.BasicAuth()
 
 	if !ok {
@@ -10,13 +12,18 @@ func (h *UserHTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	valid, err := h.userService.ValidateCredentials(username, password)
-	if err != nil || !valid {
+	valid, err := h.userService.ValidateCredentials(ctx, username, password)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	if !valid {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
-	token, err := h.userService.GenerateToken(username)
+	token, err := h.userService.GenerateToken(ctx, username)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

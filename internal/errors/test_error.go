@@ -1,4 +1,4 @@
-package core_errors
+package coreerrors
 
 import "errors"
 

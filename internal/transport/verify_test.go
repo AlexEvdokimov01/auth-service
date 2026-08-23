@@ -1,16 +1,20 @@
-package user_transport_http
+package transporthttp
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	core_errors "github.com/AlexEvdokimov01/auth-service/internal/core/errors"
+	cerrors "github.com/AlexEvdokimov01/auth-service/internal/errors"
 	"github.com/AlexEvdokimov01/auth-service/tests/mocks"
+	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
 
 func TestUserHTTPHandler_Verify(t *testing.T) {
+	ctx := context.Background()
+
 	tests := []struct {
 		name           string
 		authHeader     string
@@ -24,7 +28,7 @@ func TestUserHTTPHandler_Verify(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					RefreshToken("valid-token").
+					RefreshToken(ctx, "valid-token").
 					Return("new-token", nil)
 			},
 			wantStatusCode: http.StatusOK,
@@ -51,8 +55,8 @@ func TestUserHTTPHandler_Verify(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					RefreshToken("invalid-token").
-					Return("", core_errors.ErrSomeTestError)
+					RefreshToken(ctx, "invalid-token").
+					Return("", cerrors.ErrSomeTestError)
 			},
 			wantStatusCode: http.StatusUnauthorized,
 		},
@@ -84,24 +88,12 @@ func TestUserHTTPHandler_Verify(t *testing.T) {
 
 			handler.Verify(rec, req)
 
-			if rec.Code != tt.wantStatusCode {
-				t.Errorf(
-					"status = %d, want %d",
-					rec.Code,
-					tt.wantStatusCode,
-				)
-			}
+			assert.Equal(t, tt.wantStatusCode, rec.Code)
 
 			if tt.wantAuth != "" {
 				gotAuth := rec.Header().Get("Authorization")
 
-				if gotAuth != tt.wantAuth {
-					t.Errorf(
-						"Authorization = %q, want %q",
-						gotAuth,
-						tt.wantAuth,
-					)
-				}
+				assert.Equal(t, tt.wantAuth, gotAuth)
 			}
 		})
 	}

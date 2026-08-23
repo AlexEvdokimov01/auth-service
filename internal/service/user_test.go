@@ -1,17 +1,21 @@
-package user_service
+package service
 
 import (
-	"errors"
+	"context"
 	"testing"
 	"time"
 
-	core_errors "github.com/AlexEvdokimov01/auth-service/internal/core/errors"
-	user_store "github.com/AlexEvdokimov01/auth-service/internal/feature/user/store"
+	cerrors "github.com/AlexEvdokimov01/auth-service/internal/errors"
+	repository "github.com/AlexEvdokimov01/auth-service/internal/repository"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestValidateCredentials(t *testing.T) {
-	store := user_store.NewInMemoryStore()
+	ctx := context.Background()
+
+	store := repository.NewInMemoryStore()
 
 	service := NewUserService(store, "test-secret")
 
@@ -34,56 +38,50 @@ func TestValidateCredentials(t *testing.T) {
 			username: "invalid_user",
 			password: "password123",
 			want:     false,
-			wantErr:  core_errors.ErrUserNotFound,
+			wantErr:  cerrors.ErrUserNotFound,
 		},
 		{
 			name:     "Invalid password",
 			username: "alex",
 			password: "wrong_password",
 			want:     false,
-			wantErr:  core_errors.ErrInvalidCredentials,
+			wantErr:  cerrors.ErrInvalidCredentials,
 		},
 		{
 			name:     "Empty username",
 			username: "",
 			password: "password123",
 			want:     false,
-			wantErr:  core_errors.ErrEmptyUsername,
+			wantErr:  cerrors.ErrEmptyUsername,
 		},
 		{
 			name:     "Empty password",
 			username: "alex",
 			password: "",
 			want:     false,
-			wantErr:  core_errors.ErrEmptyPassword,
+			wantErr:  cerrors.ErrEmptyPassword,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := service.ValidateCredentials(tt.username, tt.password)
+			got, err := service.ValidateCredentials(ctx, tt.username, tt.password)
 
-			if got != tt.want {
-				t.Errorf(
-					"ValidateUserCredentials() got = %v, want %v",
-					got,
-					tt.want,
-				)
-			}
+			assert.Equal(t, tt.want, got)
 
 			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Errorf("error = %v, want %v", err, tt.wantErr)
-				}
+				assert.ErrorIs(t, err, tt.wantErr)
 			} else if err != nil {
-				t.Errorf("unexpected error: %v", err)
+				require.NoError(t, err)
 			}
 		})
 	}
 }
 
 func TestGenerateToken(t *testing.T) {
-	store := user_store.NewInMemoryStore()
+	ctx := context.Background()
+
+	store := repository.NewInMemoryStore()
 
 	service := NewUserService(store, "test-secret")
 
@@ -100,24 +98,22 @@ func TestGenerateToken(t *testing.T) {
 		{
 			name:     "Empty username",
 			username: "",
-			wantErr:  core_errors.ErrEmptyUsername,
+			wantErr:  cerrors.ErrEmptyUsername,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			token, err := service.GenerateToken(tt.username)
+			token, err := service.GenerateToken(ctx, tt.username)
 
 			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Errorf("error = %v, want %v", err, tt.wantErr)
-				}
-			} else if err != nil {
-				t.Errorf("unexpected error: %v", err)
+				assert.ErrorIs(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
 			}
 
 			if tt.wantErr == nil && token == "" {
-				t.Errorf("expected a token, but got an empty string")
+				assert.NotEmpty(t, token)
 			}
 		})
 	}
@@ -126,17 +122,19 @@ func TestGenerateToken(t *testing.T) {
 func TestRefreshToken(t *testing.T) {
 	const testSecret = "test-secret"
 
-	store := user_store.NewInMemoryStore()
+	ctx := context.Background()
+
+	store := repository.NewInMemoryStore()
 	service := NewUserService(store, testSecret)
 
-	validToken, err := service.GenerateToken("alex")
+	validToken, err := service.GenerateToken(ctx, "alex")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	otherService := NewUserService(store, "wrong-secret")
 
-	wrongSecretToken, err := otherService.GenerateToken("alex")
+	wrongSecretToken, err := otherService.GenerateToken(ctx, "alex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,24 +192,16 @@ func TestRefreshToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refreshedToken, err := service.RefreshToken(tt.token)
+			refreshedToken, err := service.RefreshToken(ctx, tt.token)
 
 			if tt.wantErr {
-				if err == nil {
-					t.Errorf("expected an error, but got nil")
-				}
-
+				require.Error(t, err)
 				return
 			}
 
-			if err != nil {
-				t.Errorf("unexpected error: %v", err)
-				return
-			}
+			require.NoError(t, err)
 
-			if refreshedToken == "" {
-				t.Errorf("expected a refreshed token, but got an empty string")
-			}
+			assert.NotEmpty(t, refreshedToken)
 
 			claims := jwt.MapClaims{}
 
@@ -223,41 +213,28 @@ func TestRefreshToken(t *testing.T) {
 				},
 			)
 
-			if err != nil {
-				t.Errorf("failed to parse refreshed token: %v", err)
-				return
-			}
+			require.NoError(t, err)
 
-			if !parsedToken.Valid {
-				t.Errorf("refreshed token is invalid")
-				return
-			}
+			require.True(t, parsedToken.Valid)
 
 			gotUser, ok := claims["sub"].(string)
-			if !ok {
-				t.Errorf("sub claim is missing")
-				return
-			}
-
-			if gotUser != tt.wantUser {
-				t.Errorf("sub = %v, want %v", gotUser, tt.wantUser)
-			}
+			require.True(t, ok)
+			assert.Equal(t, tt.wantUser, gotUser)
 
 			exp, ok := claims["exp"].(float64)
-			if !ok {
-				t.Errorf("exp claim is missing or not a float64")
-				return
-			}
+			require.True(t, ok)
 
 			expiresAt := time.Unix(int64(exp), 0)
 
-			if expiresAt.Before(time.Now().Add(59 * time.Minute)) {
-				t.Errorf("token expires too early: %v", expiresAt)
-			}
+			assert.False(
+				t,
+				expiresAt.Before(time.Now().Add(59*time.Minute)),
+			)
 
-			if expiresAt.After(time.Now().Add(61 * time.Minute)) {
-				t.Errorf("token expires too late: %v", expiresAt)
-			}
+			assert.False(
+				t,
+				expiresAt.After(time.Now().Add(61*time.Minute)),
+			)
 		})
 	}
 }

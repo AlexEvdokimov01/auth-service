@@ -1,9 +1,13 @@
-package user_service
+package service
 
-import "github.com/AlexEvdokimov01/auth-service/internal/core/domain"
+import (
+	"context"
+
+	"github.com/AlexEvdokimov01/auth-service/internal/domain"
+)
 
 type UserStore interface {
-	Get(username string) (domain.User, error)
+	Get(ctx context.Context, username string) (domain.User, error)
 }
 
 type UserService struct {

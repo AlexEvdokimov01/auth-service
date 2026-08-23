@@ -1,16 +1,20 @@
-package user_transport_http
+package transporthttp
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	core_errors "github.com/AlexEvdokimov01/auth-service/internal/core/errors"
+	cerrors "github.com/AlexEvdokimov01/auth-service/internal/errors"
 	"github.com/AlexEvdokimov01/auth-service/tests/mocks"
+	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
 
 func TestHTTPHandler_Login(t *testing.T) {
+	ctx := context.Background()
+
 	tests := []struct {
 		name           string
 		username       string
@@ -26,12 +30,12 @@ func TestHTTPHandler_Login(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					ValidateCredentials("alex", "password123").
+					ValidateCredentials(ctx, "alex", "password123").
 					Return(true, nil)
 
 				service.
 					EXPECT().
-					GenerateToken("alex").
+					GenerateToken(ctx, "alex").
 					Return("test-token", nil)
 			},
 			wantStatusCode: http.StatusOK,
@@ -44,7 +48,7 @@ func TestHTTPHandler_Login(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					ValidateCredentials("alex", "wrong-password").
+					ValidateCredentials(ctx, "alex", "wrong-password").
 					Return(false, nil)
 			},
 			wantStatusCode: http.StatusUnauthorized,
@@ -56,10 +60,10 @@ func TestHTTPHandler_Login(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					ValidateCredentials("alex", "password123").
-					Return(false, core_errors.ErrSomeTestError)
+					ValidateCredentials(ctx, "alex", "password123").
+					Return(false, cerrors.ErrSomeTestError)
 			},
-			wantStatusCode: http.StatusUnauthorized,
+			wantStatusCode: http.StatusInternalServerError,
 		},
 		{
 			name:     "Generate token error",
@@ -68,13 +72,13 @@ func TestHTTPHandler_Login(t *testing.T) {
 			setupMock: func(service *mocks.MockUserService) {
 				service.
 					EXPECT().
-					ValidateCredentials("alex", "password123").
+					ValidateCredentials(ctx, "alex", "password123").
 					Return(true, nil)
 
 				service.
 					EXPECT().
-					GenerateToken("alex").
-					Return("", core_errors.ErrSomeTestError)
+					GenerateToken(ctx, "alex").
+					Return("", cerrors.ErrSomeTestError)
 			},
 			wantStatusCode: http.StatusInternalServerError,
 		},
@@ -110,24 +114,12 @@ func TestHTTPHandler_Login(t *testing.T) {
 
 			handler.Login(rec, req)
 
-			if rec.Code != tt.wantStatusCode {
-				t.Errorf(
-					"status = %d, want %d",
-					rec.Code,
-					tt.wantStatusCode,
-				)
-			}
+			assert.Equal(t, tt.wantStatusCode, rec.Code)
 
 			if tt.wantAuth != "" {
 				gotAuth := rec.Header().Get("Authorization")
 
-				if gotAuth != tt.wantAuth {
-					t.Errorf(
-						"Authorization = %q, want %q",
-						gotAuth,
-						tt.wantAuth,
-					)
-				}
+				assert.Equal(t, tt.wantAuth, gotAuth)
 			}
 		})
 	}

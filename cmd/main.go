@@ -6,11 +6,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/AlexEvdokimov01/auth-service/internal/core/config"
-	core_http_server "github.com/AlexEvdokimov01/auth-service/internal/core/transport/http/server"
-	user_service "github.com/AlexEvdokimov01/auth-service/internal/feature/user/service"
-	user_store "github.com/AlexEvdokimov01/auth-service/internal/feature/user/store"
-	user_transport_http "github.com/AlexEvdokimov01/auth-service/internal/feature/user/transport"
+	"github.com/AlexEvdokimov01/auth-service/config"
+	repository "github.com/AlexEvdokimov01/auth-service/internal/repository"
+	httpserver "github.com/AlexEvdokimov01/auth-service/internal/server"
+	service "github.com/AlexEvdokimov01/auth-service/internal/service"
+	transport "github.com/AlexEvdokimov01/auth-service/internal/transport"
 )
 
 func main() {
@@ -23,21 +23,45 @@ func main() {
 	cfg := config.NewConfigMust()
 	log.Printf("Config initialized")
 
-	userRepository := user_store.NewInMemoryStore()
+	userRepository := repository.NewInMemoryStore()
 
-	userService := user_service.NewUserService(
+	userService := service.NewUserService(
 		userRepository,
 		cfg.JWTSecret,
 	)
 
-	userHandler := user_transport_http.NewUserHTTPHandler(userService)
+	userHandler := transport.NewUserHTTPHandler(userService)
 
-	httpConfig := core_http_server.NewConfigMust()
-	httpServer := core_http_server.NewHTTPServer(httpConfig)
+	httpConfig := httpserver.NewConfigMust()
+	httpServer := httpserver.NewHTTPServer(httpConfig)
 	httpServer.RegisterRoutes(
 		userHandler.Login,
 		userHandler.Verify,
 	)
 
-	httpServer.Run(ctx)
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- httpServer.Run(ctx)
+	}()
+
+	select {
+	case err := <-serverErr:
+		if err != nil {
+			log.Fatalf("HTTP server error: %v", err)
+		}
+	case <-ctx.Done():
+		log.Println("Shutting down HTTP server...")
+
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			httpConfig.ShutdownTimeout,
+		)
+		defer cancel()
+
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			log.Fatalf("HTTP server shutdown error: %v", err)
+		}
+
+		log.Println("HTTP server shutdown complete")
+	}
 }
