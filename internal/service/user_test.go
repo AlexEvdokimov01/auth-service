@@ -15,15 +15,16 @@ import (
 func TestValidateCredentials(t *testing.T) {
 	ctx := context.Background()
 
-	userStore := repository.NewInMemoryStore()
+	store, err := repository.NewInMemoryStore()
+	require.NoError(t, err)
+
 	sessionStore := repository.NewInMemorySessionStore()
 
 	service := NewUserService(
-		userStore,
+		store,
 		sessionStore,
 		"test-secret",
 	)
-
 	tests := []struct {
 		name     string
 		username string
@@ -86,11 +87,13 @@ func TestValidateCredentials(t *testing.T) {
 func TestGenerateToken(t *testing.T) {
 	ctx := context.Background()
 
-	userStore := repository.NewInMemoryStore()
+	store, err := repository.NewInMemoryStore()
+	require.NoError(t, err)
+
 	sessionStore := repository.NewInMemorySessionStore()
 
 	service := NewUserService(
-		userStore,
+		store,
 		sessionStore,
 		"test-secret",
 	)
@@ -134,7 +137,8 @@ func TestRefreshToken(t *testing.T) {
 
 	ctx := context.Background()
 
-	userStore := repository.NewInMemoryStore()
+	userStore, err := repository.NewInMemoryStore()
+	require.NoError(t, err)
 	sessionStore := repository.NewInMemorySessionStore()
 
 	service := NewUserService(userStore, sessionStore, testSecret)
