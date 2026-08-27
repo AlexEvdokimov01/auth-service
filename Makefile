@@ -4,10 +4,10 @@ export
 export PROJECT_ROOT=${shell pwd}
 
 env-up:
-	docker compose up -d auth-postgres
+	@docker compose up -d auth-postgres
 
 env-down:
-	docker compose down auth-postgres
+	@docker compose down auth-postgres
 
 env-cleanup:
 	@read -p "Очистить все volume файлы окружения? База данных будет удалена, опасность утери данных. [y/N]: " ans; \
@@ -53,7 +53,8 @@ migrate-action:
 
 
 auth-run:
-	@go mod tidy && \
+	@export POSTGRES_HOST=localhost && \
+	go mod tidy && \
 	go run ${PROJECT_ROOT}/cmd/main.go
 
 auth-deploy:

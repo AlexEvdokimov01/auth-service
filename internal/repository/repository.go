@@ -20,10 +20,20 @@ func NewInMemoryStore() *InMemoryStore {
 	return &InMemoryStore{
 		users: map[string]domain.User{
 			"alex": {
-				ID:       "1",
-				Username: "alex",
-				Password: string(passwordHash),
+				ID:           1,
+				Username:     "alex",
+				PasswordHash: string(passwordHash),
 			},
 		},
+	}
+}
+
+type InMemorySessionStore struct {
+	sessions map[string]domain.Session
+}
+
+func NewInMemorySessionStore() *InMemorySessionStore {
+	return &InMemorySessionStore{
+		sessions: make(map[string]domain.Session),
 	}
 }

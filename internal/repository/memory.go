@@ -18,3 +18,38 @@ func (s *InMemoryStore) Get(ctx context.Context, username string) (domain.User, 
 
 	return domain.User{}, cerrors.ErrUserNotFound
 }
+
+func (s *InMemoryStore) Create(ctx context.Context, user domain.User) (domain.User, error) {
+	// TODO:
+	return domain.User{}, nil
+}
+
+func (s *InMemorySessionStore) Create(
+	ctx context.Context,
+	session domain.Session,
+) (domain.Session, error) {
+	s.sessions[session.TokenHash] = session
+
+	return session, nil
+}
+
+func (s *InMemorySessionStore) GetByTokenHash(
+	ctx context.Context,
+	tokenHash string,
+) (domain.Session, error) {
+	session, ok := s.sessions[tokenHash]
+	if !ok {
+		return domain.Session{}, cerrors.ErrSessionNotFound
+	}
+
+	return session, nil
+}
+
+func (s *InMemorySessionStore) Delete(
+	ctx context.Context,
+	tokenHash string,
+) error {
+	delete(s.sessions, tokenHash)
+
+	return nil
+}

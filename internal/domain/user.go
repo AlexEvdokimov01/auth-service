@@ -1,7 +1,19 @@
 package domain
 
 type User struct {
-	ID       string
-	Username string
-	Password string
+	ID           int64
+	Username     string
+	PasswordHash string
+}
+
+func NewUser(
+	id int64,
+	username string,
+	passwordHash string,
+) User {
+	return User{
+		ID:           id,
+		Username:     username,
+		PasswordHash: passwordHash,
+	}
 }

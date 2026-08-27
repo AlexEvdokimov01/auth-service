@@ -2,15 +2,22 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os/signal"
 	"syscall"
 
 	"github.com/AlexEvdokimov01/auth-service/config"
-	repository "github.com/AlexEvdokimov01/auth-service/internal/repository"
-	httpserver "github.com/AlexEvdokimov01/auth-service/internal/server"
-	service "github.com/AlexEvdokimov01/auth-service/internal/service"
-	transport "github.com/AlexEvdokimov01/auth-service/internal/transport"
+	"github.com/AlexEvdokimov01/auth-service/internal/infrastructure/postgres/conn"
+	"github.com/AlexEvdokimov01/auth-service/internal/repository/postgres"
+	"github.com/AlexEvdokimov01/auth-service/internal/server/grpc"
+	"github.com/AlexEvdokimov01/auth-service/internal/server/http"
+	"github.com/AlexEvdokimov01/auth-service/internal/service"
+	"github.com/AlexEvdokimov01/auth-service/internal/transport/grpc"
+	"github.com/AlexEvdokimov01/auth-service/internal/transport/http"
+	"google.golang.org/grpc"
+
+	authpb "github.com/AlexEvdokimov01/auth-service/protos/gen/go/auth"
 )
 
 func main() {
@@ -23,45 +30,70 @@ func main() {
 	cfg := config.NewConfigMust()
 	log.Printf("Config initialized")
 
-	userRepository := repository.NewInMemoryStore()
+	pool, err := postgrespool.NewConnectionPool(
+		ctx,
+		postgrespool.NewConfigMust(),
+	)
+	if err != nil {
+		err = fmt.Errorf("failed to init postgres connection pool")
+		panic(err)
+	}
+	userRepository := postgresrepo.NewUsersRepository(pool)
+	sessionRepository := postgresrepo.NewSessionsRepository(pool)
 
 	userService := service.NewUserService(
 		userRepository,
+		sessionRepository,
 		cfg.JWTSecret,
 	)
 
-	userHandler := transport.NewUserHTTPHandler(userService)
+	userHandler := transporthttp.NewUserHTTPHandler(userService)
 
 	httpConfig := httpserver.NewConfigMust()
 	httpServer := httpserver.NewHTTPServer(httpConfig)
+
 	httpServer.RegisterRoutes(
 		userHandler.Login,
 		userHandler.Verify,
+		userHandler.Register,
 	)
 
-	serverErr := make(chan error, 1)
+	grpcConfig := grpcserver.NewConfigMust()
+	grpcServer := grpc.NewServer()
+
+	authServer := transportgrpc.NewAuthServer(userService)
+	authpb.RegisterAuthServer(grpcServer, authServer)
+
 	go func() {
-		serverErr <- httpServer.Run(ctx)
+		if err := httpServer.Run(ctx); err != nil {
+        log.Printf("HTTP server error: %v", err)
+    }
 	}()
 
-	select {
-	case err := <-serverErr:
-		if err != nil {
-			log.Fatalf("HTTP server error: %v", err)
+	go func() {
+		if err := grpcserver.Run(grpcServer, grpcConfig.Addr); err != nil {
+			log.Fatalf("gRPC server run error: %v", err)
 		}
-	case <-ctx.Done():
-		log.Println("Shutting down HTTP server...")
+	}()
 
-		shutdownCtx, cancel := context.WithTimeout(
-			context.Background(),
-			httpConfig.ShutdownTimeout,
-		)
-		defer cancel()
+	<-ctx.Done()
 
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			log.Fatalf("HTTP server shutdown error: %v", err)
-		}
+	log.Println("Shutting down servers...")
 
-		log.Println("HTTP server shutdown complete")
+	shutdownCtx, cancelShutdown := context.WithTimeout(
+		context.Background(),
+		httpConfig.ShutdownTimeout,
+	)
+	defer cancelShutdown()
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("HTTP server shutdown error: %v", err)
 	}
+
+	grpcserver.GracefulStop(
+		grpcServer,
+		grpcConfig.ShutdownTimeout,
+	)
+
+	log.Println("Servers shutdown complete")
 }

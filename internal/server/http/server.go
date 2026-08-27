@@ -43,7 +43,9 @@ func (s *HTTPServer) Shutdown(ctx context.Context) error {
 func (s *HTTPServer) RegisterRoutes(
 	loginHandler http.HandlerFunc,
 	verifyHandler http.HandlerFunc,
+	registerHandler http.HandlerFunc,
 ) {
 	s.mux.HandleFunc("/login", loginHandler)
 	s.mux.HandleFunc("/verify", verifyHandler)
+	s.mux.HandleFunc("/register", registerHandler)
 }

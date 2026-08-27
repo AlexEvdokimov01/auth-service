@@ -5,10 +5,13 @@ services:
       context: ${PROJECT_ROOT}
       dockerfile: ${PROJECT_ROOT}/docker/Dockerfile
     container_name: auth-service
+    environment:
+      - POSTGRES_HOST=auth-postgres
     env_file:
       - .env
     ports:
       - "8080:8080"
+      - "50051:50051"
     depends_on:
       - auth-postgres
     restart: unless-stopped

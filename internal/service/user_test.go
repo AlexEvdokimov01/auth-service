@@ -15,9 +15,14 @@ import (
 func TestValidateCredentials(t *testing.T) {
 	ctx := context.Background()
 
-	store := repository.NewInMemoryStore()
+	userStore := repository.NewInMemoryStore()
+	sessionStore := repository.NewInMemorySessionStore()
 
-	service := NewUserService(store, "test-secret")
+	service := NewUserService(
+		userStore,
+		sessionStore,
+		"test-secret",
+	)
 
 	tests := []struct {
 		name     string
@@ -81,9 +86,14 @@ func TestValidateCredentials(t *testing.T) {
 func TestGenerateToken(t *testing.T) {
 	ctx := context.Background()
 
-	store := repository.NewInMemoryStore()
+	userStore := repository.NewInMemoryStore()
+	sessionStore := repository.NewInMemorySessionStore()
 
-	service := NewUserService(store, "test-secret")
+	service := NewUserService(
+		userStore,
+		sessionStore,
+		"test-secret",
+	)
 
 	tests := []struct {
 		name     string
@@ -124,15 +134,17 @@ func TestRefreshToken(t *testing.T) {
 
 	ctx := context.Background()
 
-	store := repository.NewInMemoryStore()
-	service := NewUserService(store, testSecret)
+	userStore := repository.NewInMemoryStore()
+	sessionStore := repository.NewInMemorySessionStore()
+
+	service := NewUserService(userStore, sessionStore, testSecret)
 
 	validToken, err := service.GenerateToken(ctx, "alex")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	otherService := NewUserService(store, "wrong-secret")
+	otherService := NewUserService(userStore, sessionStore, "wrong-secret")
 
 	wrongSecretToken, err := otherService.GenerateToken(ctx, "alex")
 	if err != nil {
