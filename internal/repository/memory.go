@@ -20,8 +20,20 @@ func (s *InMemoryStore) Get(ctx context.Context, username string) (domain.User, 
 }
 
 func (s *InMemoryStore) Create(ctx context.Context, user domain.User) (domain.User, error) {
-	// TODO:
-	return domain.User{}, nil
+
+	if user.Username == "" {
+		return domain.User{}, cerrors.ErrEmptyUsername
+	}
+
+	if _, exists := s.users[user.Username]; exists {
+		return domain.User{}, cerrors.ErrUsernameAlreadyExists
+	}
+
+	user.ID = int64(len(s.users) + 1)
+
+	s.users[user.Username] = user
+
+	return user, nil
 }
 
 func (s *InMemorySessionStore) Create(
