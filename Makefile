@@ -51,7 +51,15 @@ migrate-action:
 		-database "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@auth-postgres:5432/$(POSTGRES_DB)?sslmode=disable" \
 		"$(action)"	
 
-
+logs-cleanup:
+	@read -p "Очистить все log файлы? Опасность утери log файлов. [y/N]: " ans; \
+	if [ "$$ans" = "y" ]; then \
+		rm -rf ${PROJECT_ROOT}/out/logs && \
+		echo "Файлы логов очищены"; \
+	else \
+		echo "Очистка логов отменена"; \
+	fi
+	
 auth-run:
 	@export POSTGRES_HOST=localhost && \
 	go mod tidy && \

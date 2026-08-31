@@ -2,6 +2,7 @@ package transportgrpc
 
 import (
 	"github.com/AlexEvdokimov01/auth-service/internal/service"
+	
 	authpb "github.com/AlexEvdokimov01/auth-service/protos/gen/go/auth"
 )
 
@@ -16,3 +17,4 @@ func NewAuthServer(userService *service.UserService) *AuthGrpcServer {
 		userService: userService,
 	}
 }
+

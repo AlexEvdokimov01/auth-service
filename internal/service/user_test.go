@@ -6,14 +6,21 @@ import (
 	"time"
 
 	cerrors "github.com/AlexEvdokimov01/auth-service/internal/errors"
+	"github.com/AlexEvdokimov01/auth-service/internal/logger"
 	repository "github.com/AlexEvdokimov01/auth-service/internal/repository"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestValidateCredentials(t *testing.T) {
 	ctx := context.Background()
+
+	testLogger := &logger.Logger{
+		Logger: zap.NewNop(),
+	}
 
 	store, err := repository.NewInMemoryStore()
 	require.NoError(t, err)
@@ -21,6 +28,7 @@ func TestValidateCredentials(t *testing.T) {
 	sessionStore := repository.NewInMemorySessionStore()
 
 	service := NewUserService(
+		testLogger,
 		store,
 		sessionStore,
 		"test-secret",
@@ -84,8 +92,12 @@ func TestValidateCredentials(t *testing.T) {
 	}
 }
 
-func TestGenerateToken(t *testing.T) {
+func TestRegisterUser(t *testing.T) {
 	ctx := context.Background()
+
+	testLogger := &logger.Logger{
+		Logger: zap.NewNop(),
+	}
 
 	store, err := repository.NewInMemoryStore()
 	require.NoError(t, err)
@@ -93,6 +105,94 @@ func TestGenerateToken(t *testing.T) {
 	sessionStore := repository.NewInMemorySessionStore()
 
 	service := NewUserService(
+		testLogger,
+		store,
+		sessionStore,
+		"test-secret",
+	)
+
+	tests := []struct {
+		name     string
+		username string
+		password string
+		wantErr  error
+	}{
+		{
+			name:     "Valid user",
+			username: "bob",
+			password: "password123",
+			wantErr:  nil,
+		},
+		{
+			name:     "Username already exists",
+			username: "alex",
+			password: "password123",
+			wantErr:  cerrors.ErrUsernameAlreadyExists,
+		},
+		{
+			name:     "Empty username",
+			username: "",
+			password: "password123",
+			wantErr:  cerrors.ErrEmptyUsername,
+		},
+		{
+			name:     "Invalid username",
+			username: "this_username_is_exacly_longer_than_sixty_four_characters_123456789",
+			password: "password123",
+			wantErr:  cerrors.ErrInvalidUsername,
+		},
+		{
+			name:     "Empty password",
+			username: "bob",
+			password: "",
+			wantErr:  cerrors.ErrEmptyPassword,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user, err := service.RegisterUser(
+				ctx,
+				tt.username,
+				tt.password,
+			)
+
+			if tt.wantErr != nil {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+
+			require.NoError(t, err)
+
+			assert.NotZero(t, user.ID)
+			assert.Equal(t, tt.username, user.Username)
+			assert.NotEmpty(t, user.PasswordHash)
+			assert.NotEqual(t, tt.password, user.PasswordHash)
+
+			err = bcrypt.CompareHashAndPassword(
+				[]byte(user.PasswordHash),
+				[]byte(tt.password),
+			)
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestGenerateToken(t *testing.T) {
+	ctx := context.Background()
+
+	testLogger := &logger.Logger{
+		Logger: zap.NewNop(),
+	}
+
+	store, err := repository.NewInMemoryStore()
+	require.NoError(t, err)
+
+	sessionStore := repository.NewInMemorySessionStore()
+
+	service := NewUserService(
+		testLogger,
 		store,
 		sessionStore,
 		"test-secret",
@@ -137,18 +237,32 @@ func TestRefreshToken(t *testing.T) {
 
 	ctx := context.Background()
 
+	testLogger := &logger.Logger{
+		Logger: zap.NewNop(),
+	}
+
 	userStore, err := repository.NewInMemoryStore()
 	require.NoError(t, err)
 	sessionStore := repository.NewInMemorySessionStore()
 
-	service := NewUserService(userStore, sessionStore, testSecret)
+	service := NewUserService(
+		testLogger,
+		userStore,
+		sessionStore,
+		testSecret,
+	)
 
 	validToken, err := service.GenerateToken(ctx, "alex")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	otherService := NewUserService(userStore, sessionStore, "wrong-secret")
+	otherService := NewUserService(
+		testLogger,
+		userStore,
+		sessionStore,
+		"wrong-secret",
+	)
 
 	wrongSecretToken, err := otherService.GenerateToken(ctx, "alex")
 	if err != nil {

@@ -1,0 +1,9 @@
+2026-08-31T13:30:02.059688	INFO	cmd/main.go:85	start gRPC server	{"addr": ":50051"}
+2026-08-31T13:30:02.059722	INFO	cmd/main.go:77	start HTTP server	{"addr": ":8080"}
+2026-08-31T13:30:02.060063	INFO	grpc/server.go:71	gRPC server listening on	{"addr": ":50051"}
+2026-08-31T13:31:26.246100	DEBUG	service/user.go:89	registering user	{"op": "service.UserService.RegisterUser", "username": "alex1234"}
+2026-08-31T13:31:26.345355	INFO	service/user.go:145	user registered successfully	{"op": "service.UserService.RegisterUser", "user_id": 11, "username": "alex1234"}
+2026-08-31T13:31:44.285914	DEBUG	service/user.go:24	validating user credentials	{"op": "service.UserService.ValidateCredentials", "username": "alex1234"}
+2026-08-31T13:31:44.377114	DEBUG	service/user.go:72	user credentials validated successfully	{"op": "service.UserService.ValidateCredentials", "username": "alex1234"}
+2026-08-31T13:31:44.377211	DEBUG	service/user.go:187	generating token	{"op": "service.UserService.GenerateToken", "username": "alex1234"}
+2026-08-31T13:31:44.408043	INFO	service/user.go:275	token generated and session created successfully	{"op": "service.UserService.GenerateToken", "user_id": 11, "expires_at": "2026-08-31T14:31:44.377958"}
