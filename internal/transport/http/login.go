@@ -1,6 +1,9 @@
 package transporthttp
 
-import "net/http"
+import (
+	"fmt"
+	"net/http"
+)
 
 func (h *UserHTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -14,6 +17,7 @@ func (h *UserHTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	valid, err := h.userService.ValidateCredentials(ctx, username, password)
 	if err != nil {
+		fmt.Println(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -25,6 +29,7 @@ func (h *UserHTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.userService.GenerateToken(ctx, username)
 	if err != nil {
+		fmt.Println(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

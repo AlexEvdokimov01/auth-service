@@ -1,0 +1,13 @@
+2026-08-31T13:26:53.852304	INFO	cmd/main.go:77	start HTTP server	{"addr": ":8080"}
+2026-08-31T13:26:53.852306	INFO	cmd/main.go:85	start gRPC server	{"addr": ":50051"}
+2026-08-31T13:26:53.852935	INFO	grpc/server.go:71	gRPC server listening on	{"addr": ":50051"}
+2026-08-31T13:27:05.352769	INFO	grpc/server.go:45	gRPC request started	{"method": "/auth.Auth/Login"}
+2026-08-31T13:27:05.352856	DEBUG	service/user.go:24	validating user credentials	{"op": "service.UserService.ValidateCredentials", "username": "alexgrpc232323"}
+2026-08-31T13:27:05.355699	ERROR	service/user.go:43	failed to get user	{"op": "service.UserService.ValidateCredentials", "username": "alexgrpc232323", "error": "user with username='alexgrpc232323': user not found"}
+2026-08-31T13:27:05.355818	INFO	grpc/server.go:51	gRPC request finished	{"method": "/auth.Auth/Login", "duration": "3.05123ms", "error": "rpc error: code = NotFound desc = failed validate user credentials: user with username='alexgrpc232323': user not found"}
+2026-08-31T13:27:11.811297	INFO	grpc/server.go:45	gRPC request started	{"method": "/auth.Auth/Login"}
+2026-08-31T13:27:11.811417	DEBUG	service/user.go:24	validating user credentials	{"op": "service.UserService.ValidateCredentials", "username": "alexgrpc23"}
+2026-08-31T13:27:11.906442	DEBUG	service/user.go:72	user credentials validated successfully	{"op": "service.UserService.ValidateCredentials", "username": "alexgrpc23"}
+2026-08-31T13:27:11.906544	DEBUG	service/user.go:187	generating token	{"op": "service.UserService.GenerateToken", "username": "alexgrpc23"}
+2026-08-31T13:27:11.917425	INFO	service/user.go:275	token generated and session created successfully	{"op": "service.UserService.GenerateToken", "user_id": 10, "expires_at": "2026-08-31T14:27:11.907196"}
+2026-08-31T13:27:11.917523	INFO	grpc/server.go:51	gRPC request finished	{"method": "/auth.Auth/Login", "duration": "106.230372ms"}

@@ -4,10 +4,10 @@ export
 export PROJECT_ROOT=${shell pwd}
 
 env-up:
-	docker compose up -d auth-postgres
+	@docker compose up -d auth-postgres
 
 env-down:
-	docker compose down auth-postgres
+	@docker compose down auth-postgres
 
 env-cleanup:
 	@read -p "Очистить все volume файлы окружения? База данных будет удалена, опасность утери данных. [y/N]: " ans; \
@@ -51,9 +51,18 @@ migrate-action:
 		-database "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@auth-postgres:5432/$(POSTGRES_DB)?sslmode=disable" \
 		"$(action)"	
 
-
+logs-cleanup:
+	@read -p "Очистить все log файлы? Опасность утери log файлов. [y/N]: " ans; \
+	if [ "$$ans" = "y" ]; then \
+		rm -rf ${PROJECT_ROOT}/out/logs && \
+		echo "Файлы логов очищены"; \
+	else \
+		echo "Очистка логов отменена"; \
+	fi
+	
 auth-run:
-	@go mod tidy && \
+	@export POSTGRES_HOST=localhost && \
+	go mod tidy && \
 	go run ${PROJECT_ROOT}/cmd/main.go
 
 auth-deploy:
